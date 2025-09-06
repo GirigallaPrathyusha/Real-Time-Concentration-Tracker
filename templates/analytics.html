@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analytics Dashboard - Concentration Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      background: linear-gradient(135deg, #0c0c0c 0%, #1a1a1a 100%); 
+      color: #eee; 
+      min-height: 100vh;
+    }
+    header { 
+      padding: 20px; 
+      background: linear-gradient(90deg, #1e3c72 0%, #2a5298 100%); 
+      border-bottom: 2px solid #333; 
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    header h1 { 
+      font-size: 2.5em; 
+      font-weight: 300; 
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+      background: linear-gradient(45deg, #fff, #a0a0a0);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .nav-bar {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 10px;
+    }
+    .nav-btn {
+      padding: 10px 20px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      color: #fff;
+      text-decoration: none;
+      transition: all 0.3s ease;
+    }
+    .nav-btn:hover, .nav-btn.active {
+      background: rgba(255,255,255,0.2);
+      transform: translateY(-2px);
+    }
+    main { 
+      padding: 20px; 
+      max-width: 1400px; 
+      margin: 0 auto;
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .card { 
+      background: linear-gradient(145deg, #1e1e1e, #2a2a2a); 
+      border: 1px solid #444; 
+      border-radius: 15px; 
+      padding: 20px; 
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      backdrop-filter: blur(10px);
+    }
+    .card h3 {
+      color: #fff;
+      margin-bottom: 15px;
+      font-size: 1.3em;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: linear-gradient(145deg, #2a2a2a, #1e1e1e);
+      border: 1px solid #444;
+      border-radius: 10px;
+      padding: 15px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 2em;
+      font-weight: bold;
+      color: #0f9d58;
+      margin-bottom: 5px;
+    }
+    .stat-label {
+      color: #aaa;
+      font-size: 0.9em;
+    }
+    .chart-container {
+      position: relative;
+      height: 300px;
+      margin: 20px 0;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 10px 20px;
+      background: linear-gradient(45deg, #1e3c72, #2a5298);
+      border: none;
+      border-radius: 8px;
+      color: white;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(30, 60, 114, 0.4);
+    }
+    .btn.secondary {
+      background: linear-gradient(45deg, #666, #888);
+    }
+    .session-list {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .session-item {
+      background: linear-gradient(145deg, #2a2a2a, #1e1e1e);
+      border: 1px solid #444;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 10px;
+      transition: transform 0.3s ease;
+    }
+    .session-item:hover {
+      transform: translateY(-2px);
+    }
+    .session-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .session-date {
+      color: #0f9d58;
+      font-weight: bold;
+    }
+    .session-duration {
+      color: #aaa;
+      font-size: 0.9em;
+    }
+    .session-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      gap: 10px;
+      font-size: 0.9em;
+    }
+    .loading {
+      text-align: center;
+      color: #aaa;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📊 Analytics Dashboard</h1>
+    <div class="nav-bar">
+      <a href="/" class="nav-btn">Live Tracker</a>
+      <a href="/analytics" class="nav-btn active">Analytics</a>
+    </div>
+  </header>
+  
+  <main>
+    <div class="controls">
+      <button class="btn" onclick="loadAnalytics()">🔄 Refresh Data</button>
+      <button class="btn secondary" onclick="exportCSV()">📥 Export CSV</button>
+      <select id="timeRange" onchange="loadAnalytics()" class="btn">
+        <option value="7">Last 7 Days</option>
+        <option value="30" selected>Last 30 Days</option>
+        <option value="90">Last 90 Days</option>
+      </select>
+    </div>
+
+    <div class="dashboard-grid">
+      <!-- Summary Stats -->
+      <div class="card">
+        <h3>📈 Summary Statistics</h3>
+        <div class="stats-grid" id="summaryStats">
+          <div class="stat-card">
+            <div class="stat-value" id="totalSessions">-</div>
+            <div class="stat-label">Total Sessions</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="avgConcentration">-</div>
+            <div class="stat-label">Avg Concentration</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="totalFocusTime">-</div>
+            <div class="stat-label">Focus Time</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="productivityScore">-</div>
+            <div class="stat-label">Productivity Score</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Concentration Trend Chart -->
+      <div class="card">
+        <h3>📊 Concentration Trends</h3>
+        <div class="chart-container">
+          <canvas id="concentrationChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Focus vs Distraction Chart -->
+      <div class="card">
+        <h3>⚖️ Focus vs Distraction</h3>
+        <div class="chart-container">
+          <canvas id="focusChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Weekly Report -->
+      <div class="card">
+        <h3>📅 Weekly Report</h3>
+        <div class="chart-container">
+          <canvas id="weeklyChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Session History -->
+    <div class="card">
+      <h3>📋 Recent Sessions</h3>
+      <div class="session-list" id="sessionList">
+        <div class="loading">Loading session history...</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let concentrationChart, focusChart, weeklyChart;
+
+    async function loadAnalytics() {
+      const days = document.getElementById('timeRange').value;
+      
+      // Show loading state
+      document.getElementById('sessionList').innerHTML = '<div class="loading">Loading session history...</div>';
+      document.getElementById('totalSessions').textContent = '...';
+      document.getElementById('avgConcentration').textContent = '...';
+      document.getElementById('totalFocusTime').textContent = '...';
+      document.getElementById('productivityScore').textContent = '...';
+      
+      try {
+        // Load session history
+        const historyResponse = await fetch(`/analytics/history?days=${days}`);
+        if (!historyResponse.ok) {
+          throw new Error(`History API error: ${historyResponse.status}`);
+        }
+        const history = await historyResponse.json();
+        
+        // Load trends
+        const trendsResponse = await fetch(`/analytics/trends?days=${days}`);
+        if (!trendsResponse.ok) {
+          throw new Error(`Trends API error: ${trendsResponse.status}`);
+        }
+        const trends = await trendsResponse.json();
+        
+        // Load weekly report
+        const weeklyResponse = await fetch(`/analytics/weekly?days=7`);
+        if (!weeklyResponse.ok) {
+          throw new Error(`Weekly API error: ${weeklyResponse.status}`);
+        }
+        const weekly = await weeklyResponse.json();
+        
+        updateSummaryStats(history);
+        updateSessionList(history);
+        updateCharts(trends, weekly);
+        
+        console.log('Analytics loaded successfully:', { history: history.length, trends: trends.length, weekly: weekly.length });
+        
+      } catch (error) {
+        console.error('Error loading analytics:', error);
+        
+        // Show error message
+        document.getElementById('sessionList').innerHTML = `
+          <div class="loading" style="color: #ff4444;">
+            Error loading data: ${error.message}<br>
+            <small>Make sure the server is running and you have session data.</small>
+          </div>
+        `;
+        
+        // Reset stats to show error state
+        document.getElementById('totalSessions').textContent = 'Error';
+        document.getElementById('avgConcentration').textContent = 'Error';
+        document.getElementById('totalFocusTime').textContent = 'Error';
+        document.getElementById('productivityScore').textContent = 'Error';
+      }
+    }
+
+    function updateSummaryStats(history) {
+      console.log('Updating summary stats with history:', history);
+      
+      if (history.length === 0) {
+        document.getElementById('totalSessions').textContent = '0';
+        document.getElementById('avgConcentration').textContent = '0%';
+        document.getElementById('totalFocusTime').textContent = '0h';
+        document.getElementById('productivityScore').textContent = '0';
+        return;
+      }
+
+      const totalSessions = history.length;
+      const avgConcentration = history.reduce((sum, s) => sum + (s.avg_concentration || 0), 0) / totalSessions;
+      const totalFocusTime = history.reduce((sum, s) => sum + (s.focus_time || 0), 0);
+      const productivityScore = Math.round(avgConcentration * (totalFocusTime / (totalFocusTime + history.reduce((sum, s) => sum + (s.distraction_time || 0), 0))));
+
+      document.getElementById('totalSessions').textContent = totalSessions;
+      document.getElementById('avgConcentration').textContent = Math.round(avgConcentration) + '%';
+      document.getElementById('totalFocusTime').textContent = Math.round(totalFocusTime / 60) + 'h';
+      document.getElementById('productivityScore').textContent = productivityScore;
+    }
+
+    function updateSessionList(history) {
+      const sessionList = document.getElementById('sessionList');
+      console.log('Updating session list with history:', history);
+      
+      if (history.length === 0) {
+        sessionList.innerHTML = '<div class="loading">No sessions found for the selected time period</div>';
+        return;
+      }
+
+      sessionList.innerHTML = history.slice(0, 10).map(session => `
+        <div class="session-item">
+          <div class="session-header">
+            <span class="session-date">${new Date(session.start_time).toLocaleDateString()}</span>
+            <span class="session-duration">${Math.round(session.total_duration / 60)} min</span>
+          </div>
+          <div class="session-stats">
+            <div>Concentration: ${Math.round(session.avg_concentration || 0)}%</div>
+            <div>Focus: ${Math.round(session.focus_time / 60)} min</div>
+            <div>Distractions: ${session.distraction_count || 0}</div>
+            <div>Blinks: ${Math.round(session.total_blinks || 0)}</div>
+          </div>
+          ${session.notes ? `<div style="margin-top: 10px; color: #aaa; font-size: 0.9em;">${session.notes}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function updateCharts(trends, weekly) {
+      // Concentration Trend Chart
+      const concentrationCtx = document.getElementById('concentrationChart').getContext('2d');
+      if (concentrationChart) concentrationChart.destroy();
+      
+      concentrationChart = new Chart(concentrationCtx, {
+        type: 'line',
+        data: {
+          labels: trends.map(t => new Date(t.date).toLocaleDateString()),
+          datasets: [{
+            label: 'Average Concentration',
+            data: trends.map(t => t.avg_concentration || 0),
+            borderColor: '#0f9d58',
+            backgroundColor: 'rgba(15, 157, 88, 0.1)',
+            tension: 0.4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#eee' }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#aaa' }, grid: { color: '#333' } },
+            y: { ticks: { color: '#aaa' }, grid: { color: '#333' } }
+          }
+        }
+      });
+
+      // Focus vs Distraction Chart
+      const focusCtx = document.getElementById('focusChart').getContext('2d');
+      if (focusChart) focusChart.destroy();
+      
+      focusChart = new Chart(focusCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Focus Time', 'Distraction Time'],
+          datasets: [{
+            data: [
+              trends.reduce((sum, t) => sum + (t.focus_ratio || 0), 0) / trends.length * 100,
+              trends.reduce((sum, t) => sum + (1 - (t.focus_ratio || 0)), 0) / trends.length * 100
+            ],
+            backgroundColor: ['#0f9d58', '#ff4444']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#eee' }
+            }
+          }
+        }
+      });
+
+      // Weekly Chart
+      const weeklyCtx = document.getElementById('weeklyChart').getContext('2d');
+      if (weeklyChart) weeklyChart.destroy();
+      
+      weeklyChart = new Chart(weeklyCtx, {
+        type: 'bar',
+        data: {
+          labels: weekly.map(w => new Date(w.date).toLocaleDateString()),
+          datasets: [{
+            label: 'Sessions',
+            data: weekly.map(w => w.sessions || 0),
+            backgroundColor: 'rgba(30, 60, 114, 0.8)'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#eee' }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#aaa' }, grid: { color: '#333' } },
+            y: { ticks: { color: '#aaa' }, grid: { color: '#333' } }
+          }
+        }
+      });
+    }
+
+    async function exportCSV() {
+      const days = document.getElementById('timeRange').value;
+      const response = await fetch(`/export/csv?days=${days}`);
+      const blob = await response.blob();
+      
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `concentration_data_${days}days.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    }
+
+    // Load analytics on page load
+    document.addEventListener('DOMContentLoaded', loadAnalytics);
+  </script>
+</body>
+</html>
+
